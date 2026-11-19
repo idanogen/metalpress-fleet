@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import { isAuthorized } from './_lib/monthly-messaging.js';
 import {
-  TEAM, FOLDERS, EXTRA, EXCLUDE, isSendMoment, reportMonth, prevMonth, compare, buildMail, type ScenarioUse,
+  TEAM, FOLDERS, EXTRA, EXCLUDE, isSendMoment, reportMonth, prevMonth, compare, buildMail, priceOf, type ScenarioUse,
 } from './_lib/make-usage.js';
 
 /**
@@ -27,6 +27,18 @@ async function make<T>(path: string): Promise<T> {
   const r = await fetch(`${MAKE}${path}`, { headers: { Authorization: `Token ${process.env.MAKE_API_TOKEN}` } });
   if (!r.ok) throw new Error(`Make ${path.split('?')[0]} → ${r.status}`);
   return r.json() as Promise<T>;
+}
+
+// מחיר החבילה: אותו בסיס כמו hub_costs במרכז המערכות (348 דולר ל-240,000 קרדיטים, 11/2026). שינוי חבילה = לעדכן שם וכאן
+const PLAN_USD = Number(process.env.MAKE_PLAN_USD) || 348;
+const PLAN_CREDITS = Number(process.env.MAKE_PLAN_CREDITS) || 240_000;
+
+/** שער הדולר היציג מבנק ישראל. כשל לא מפיל את הדוח: הוא יוצא בלי ההערכה הכספית */
+async function usdRate(): Promise<number> {
+  try {
+    const r = await fetch('https://boi.org.il/PublicApi/GetExchangeRate?key=USD');
+    return r.ok ? Number(((await r.json()) as { currentExchangeRate?: number }).currentExchangeRate) || 0 : 0;
+  } catch { return 0; }
 }
 
 const creditsOf = (s: MakeScenario) => (s.centicredits != null ? s.centicredits / 100 : Number(s.operations || 0));
@@ -60,8 +72,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (prevErr) throw new Error(`prev snapshot: ${prevErr.message}`);
     const prev = prevRows?.length ? prevRows.map((r) => ({ id: r.scenario_id, name: r.name, folder: r.folder, credits: Number(r.credits) })) : null;
     const rows = compare(mine, prev);
-    const monthlyUsd = Number(process.env.MAKE_MONTHLY_USD) || null;
-    const mail = buildMail(month, rows, accountTotal, monthlyUsd);
+    const price = priceOf(PLAN_USD, PLAN_CREDITS, await usdRate());
+    const mail = buildMail(month, rows, accountTotal, price);
     if (dry) return res.status(200).json({ ok: true, dry: true, month, accountTotal, rows, subject: mail.subject, html: mail.html });
 
     // תפיסה אטומית של החודש: רק מי שהכניס את השורה שולח

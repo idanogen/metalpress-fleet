@@ -1,6 +1,6 @@
 /**
  * הדוח החודשי של צריכת מייק למטלפרס (בקשת עידן 19/11/2026, הוכרע שייך למטלפרס ולא למרכז המערכות).
- * הכיוון חשוב יותר מהדולר: מי עלה, מי ירד, ובכמה. הדולר בשורה משנית ורק כשמחיר החבילה ידוע (MAKE_MONTHLY_USD).
+ * הכיוון חשוב יותר מהכסף: מי עלה, מי ירד, ובכמה. לצידו הערכה בשקלים (עידן 19/11): מחיר קרדיט × שער בנק ישראל.
  *
  * המונה של מייק (centicredits/100) הוא כ-30 יום אחורה, לא חודש קלנדרי. הדוח נלקח ביום האחרון ב-23:59,
  * ולכן הוא קרוב מספיק לחודש, וההשוואה היא תמונה מול תמונה של חודש קודם.
@@ -18,6 +18,15 @@ export const EXCLUDE = new Set([4909614]);
 
 export interface ScenarioUse { id: number; name: string; folder: string; credits: number }
 export interface Delta extends ScenarioUse { prev: number | null; diff: number | null }
+/** מחיר קרדיט בשקלים: מחיר החבילה חלקי הקרדיטים שבה, כפול שער בנק ישראל (אותו בסיס כמו קרון החיוב במרכז המערכות) */
+export interface Price { ilsPerCredit: number; rate: number; planUsd: number; planCredits: number }
+
+export function priceOf(planUsd: number, planCredits: number, rate: number): Price | null {
+  if (!(planUsd > 0) || !(planCredits > 0) || !(rate > 0)) return null;
+  return { ilsPerCredit: (planUsd / planCredits) * rate, rate, planUsd, planCredits };
+}
+
+export const ils = (n: number) => `₪${Math.round(n).toLocaleString('en-US')}`;
 
 /** חלק הזמן בישראל, בלי תלות באזור הזמן של השרת */
 function il(now: Date): { y: number; m: number; d: number; h: number } {
@@ -64,7 +73,7 @@ function arrow(diff: number | null): string {
   return `<span dir="ltr" style="color:${up ? FLAME : SIGNAL};font-weight:700">${up ? '▲' : '▼'} ${fmt(Math.abs(diff))}</span>`;
 }
 
-export function buildMail(month: string, rows: Delta[], accountTotal: number, monthlyUsd: number | null): { subject: string; html: string } {
+export function buildMail(month: string, rows: Delta[], accountTotal: number, price: Price | null): { subject: string; html: string } {
   const [y, m] = month.split('-').map(Number);
   const period = `${HE_MONTHS[m - 1]} ${y}`;
   const total = rows.reduce((s, x) => s + x.credits, 0);
@@ -79,21 +88,27 @@ export function buildMail(month: string, rows: Delta[], accountTotal: number, mo
   const lead = first
     ? 'זה הדוח הראשון, ולכן עוד אין השוואה. מהחודש הבא כל שורה תראה אם התרחיש עלה או ירד מול החודש הקודם.'
     : change === 0 ? 'הצריכה יציבה מול החודש הקודם.'
-      : `הצריכה ${change! > 0 ? 'עלתה' : 'ירדה'} ב-${fmt(Math.abs(change!))} קרדיטים מול החודש הקודם.${movers.length ? ` הכי זזו: ${movers.join(', ')}.` : ''}`;
-  const usdShare = monthlyUsd ? (monthlyUsd * total / Math.max(accountTotal, 1)).toFixed(1) : '';
-  const usd = monthlyUsd
-    ? p(`<span style="color:${MUTED};font-size:13px">בכסף: כ-${usdShare} דולר מתוך חבילה של ${monthlyUsd} דולר בחודש.</span>`) : '';
-  const body = p(esc(lead)) + table(
-    ['תרחיש', 'תיקייה', 'קרדיטים', 'מול חודש קודם'],
-    rows.map((x) => [esc(x.name), esc(x.folder), `<span dir="ltr">${fmt(x.credits)}</span>`, arrow(x.diff)]),
-    ['right', 'right', 'left', 'left'],
-  ) + usd;
+      : `הצריכה ${change! > 0 ? 'עלתה' : 'ירדה'} ב-${fmt(Math.abs(change!))} קרדיטים מול החודש הקודם`
+        + `${price ? ` (כ-${ils(Math.abs(change!) * price.ilsPerCredit)})` : ''}.${movers.length ? ` הכי זזו: ${movers.join(', ')}.` : ''}`;
+  const money = (n: number) => (price ? `<span dir="ltr">${ils(n * price.ilsPerCredit)}</span>` : '');
+  // התיקייה מתחת לשם ולא בעמודה משלה, כדי שהטבלה תיכנס ברוחב טלפון
+  const nameCell = (x: Delta) => `${esc(x.name)}<br><span style="color:${MUTED};font-size:11.5px">${esc(x.folder)}</span>`;
+  const head = ['תרחיש', 'קרדיטים', ...(price ? ['עלות משוערת'] : []), 'מול חודש קודם'];
+  const share = price ? ` זה ${pct}% מכל החשבון במייק.` : '';
+  const body = p(esc(lead + share)) + table(
+    head,
+    rows.map((x) => [nameCell(x), `<span dir="ltr">${fmt(x.credits)}</span>`, ...(price ? [money(x.credits)] : []), arrow(x.diff)]),
+    ['right', 'left', ...(price ? ['left' as const] : []), 'left'],
+  ) + (price ? p(`<span style="color:${MUTED};font-size:13px">ההערכה: מחיר החבילה ($${price.planUsd} ל-${fmt(price.planCredits)} קרדיטים)`
+    + ` כפול שער בנק ישראל (${price.rate}), כלומר ₪${price.ilsPerCredit.toFixed(4)} לקרדיט. זו הערכה, לא החשבונית.</span>`) : '');
   const html = render({
     title: `צריכת מייק של מטלפרס · ${period}`,
-    preheader: `${fmt(total)} קרדיטים, ${pct}% מהחשבון`,
+    preheader: `${fmt(total)} קרדיטים${price ? `, כ-${ils(total * price.ilsPerCredit)}` : ''}, ${pct}% מהחשבון`,
     intro: '',
     body,
-    tiles: [[fmt(total), 'קרדיטים בחודש'], [changeTile, 'מול חודש קודם', change && change > 0 ? FLAME : undefined], [`${pct}%`, 'מכל החשבון']],
+    // שלוש קופסאות לכל היותר (ארבע לא נכנסות ברוחב טלפון). עם הערכה כספית, האחוז מהחשבון עובר למשפט הפתיחה
+    tiles: [[fmt(total), 'קרדיטים בחודש'], price ? [ils(total * price.ilsPerCredit), 'עלות משוערת'] : [`${pct}%`, 'מכל החשבון'],
+      [changeTile, 'מול חודש קודם', change && change > 0 ? FLAME : undefined]],
     cta: null,
     note: 'המונה של מייק סופר כ-30 יום אחורה, והתמונה נלקחת ביום האחרון בחודש. תרחיש מייל המערכת לא נספר כאן, כי הוא משרת את כל הלקוחות.',
     system: 'דוח צריכה חודשי',
