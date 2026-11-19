@@ -101,6 +101,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error('make-usage-report failed:', message);
+    // כשל בריצה האמיתית לא נשאר שקט: מייל קצר לעידן (למשל מפתח מייק שפג)
+    if (!dry) {
+      await fetch(MAIL_WEBHOOK_URL, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: REPORT_TO, subject: '⚠️ הדוח החודשי של מייק למטלפרס לא יצא',
+          html: `<div dir="rtl">הדוח של ${month} נכשל: <span dir="ltr">${message.replace(/[<>&]/g, '')}</span>.`
+            + ' פונקציה api/make-usage-report במערכת הצי.</div>' }),
+      }).catch(() => undefined);
+    }
     return res.status(500).json({ error: message });
   }
 }
