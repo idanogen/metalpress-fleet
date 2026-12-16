@@ -97,7 +97,8 @@ export function InventoryPage({ vehicles, onSelectVehicle }: InventoryPageProps)
               placeholder="חיפוש דגם, לוחית, ספק..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="w-full bg-black/5 border-none rounded-xl pr-9 pl-3 py-2.5 text-sm text-[#1d1d1f] placeholder:text-[#86868b] focus:outline-none focus:ring-2 focus:ring-[#007AFF]/30"
+              className="w-full bg-black/5 border-none rounded-xl pr-9 pl-3 py-2.5 text-sm
+                text-[#1d1d1f] placeholder:text-[#86868b] focus:outline-none focus:ring-2 focus:ring-[#007AFF]/30"
             />
           </div>
 
@@ -131,7 +132,8 @@ export function InventoryPage({ vehicles, onSelectVehicle }: InventoryPageProps)
               <select
                 value={filterCompany}
                 onChange={e => setFilterCompany(e.target.value)}
-                className="bg-black/5 border-none rounded-xl px-3 py-2 text-xs font-bold text-[#424245] focus:outline-none focus:ring-2 focus:ring-[#007AFF]/30 cursor-pointer max-w-[180px]"
+                className="bg-black/5 border-none rounded-xl px-3 py-2 text-xs font-bold text-[#424245]
+                  focus:outline-none focus:ring-2 focus:ring-[#007AFF]/30 cursor-pointer max-w-[180px]"
               >
                 <option value="all">כל החברות</option>
                 {companies.map(c => <option key={c} value={c}>{c}</option>)}
@@ -146,7 +148,8 @@ export function InventoryPage({ vehicles, onSelectVehicle }: InventoryPageProps)
               <select
                 value={filterSupplier}
                 onChange={e => setFilterSupplier(e.target.value)}
-                className="bg-black/5 border-none rounded-xl px-3 py-2 text-xs font-bold text-[#424245] focus:outline-none focus:ring-2 focus:ring-[#007AFF]/30 cursor-pointer"
+                className="bg-black/5 border-none rounded-xl px-3 py-2 text-xs font-bold text-[#424245]
+                  focus:outline-none focus:ring-2 focus:ring-[#007AFF]/30 cursor-pointer"
               >
                 <option value="all">הכל</option>
                 {suppliers.map(s => <option key={s} value={s}>{s}</option>)}
@@ -182,7 +185,7 @@ export function InventoryPage({ vehicles, onSelectVehicle }: InventoryPageProps)
                 <th className="px-4 py-3 text-right text-xs font-bold text-[#86868b]">בעלות</th>
                 <th className="px-4 py-3 text-right text-xs font-bold text-[#86868b]">ספק</th>
                 <th className="px-4 py-3 text-right text-xs font-bold text-[#86868b]">חברה</th>
-                <th className="px-4 py-3 text-right text-xs font-bold text-[#86868b]">סיום ליסינג</th>
+                <th className="px-4 py-3 text-right text-xs font-bold text-[#86868b]">סיום חוזה</th>
                 <th className="px-4 py-3 text-right text-xs font-bold text-[#86868b]">סיום רישוי</th>
                 <th className="px-4 py-3 text-right text-xs font-bold text-[#86868b]">דמי שכירות</th>
                 <th className="px-4 py-3 text-right text-xs font-bold text-[#86868b]">דיווח אחרון</th>

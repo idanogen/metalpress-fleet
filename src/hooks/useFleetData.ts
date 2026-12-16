@@ -6,6 +6,7 @@ import {
 } from '@/lib/analytics';
 import { useSettings } from '@/components/settings/SettingsPage';
 import type { Vehicle } from '@/types/fleet';
+import { isTrackedVehicle } from '@/lib/vehicleExpiry';
 
 // Default to previous month — drivers report in current month for last month.
 // Computed lazily inside useState so a tab left open across a month rollover
@@ -38,8 +39,9 @@ export function useFleetData() {
   );
 
   // All real vehicles (excludes overhead accounts).
+  // Same definition the expiry-alert mail uses on the server (isTrackedVehicle).
   const allVehicles = useMemo(
-    () => rawData.filter(v => v.model !== 'שוטף'),
+    () => rawData.filter(isTrackedVehicle),
     [rawData]
   );
 

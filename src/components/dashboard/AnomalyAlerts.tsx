@@ -1,4 +1,5 @@
 import { TrendingUp, TrendingDown, Clock } from 'lucide-react';
+import { AnomalyHelp } from './AnomalyHelp';
 import { motion } from 'framer-motion';
 import type { DriverAnomaly, Vehicle } from '@/types/fleet';
 
@@ -19,7 +20,7 @@ export function AnomalyAlerts({ anomalies, onSelectVehicle }: AnomalyAlertsProps
         <div className="w-12 h-12 rounded-full bg-[#34c759]/10 flex items-center justify-center mx-auto mb-3">
           <TrendingUp className="w-6 h-6 text-[#248a3d]" />
         </div>
-        <p className="text-sm text-[#86868b]">לא זוהו חריגות החודש</p>
+        <p className="text-sm text-[#86868b] flex items-center justify-center gap-2">לא זוהו חריגות החודש <AnomalyHelp /></p>
       </motion.div>
     );
   }
@@ -36,7 +37,10 @@ export function AnomalyAlerts({ anomalies, onSelectVehicle }: AnomalyAlertsProps
       className="glass-card overflow-hidden"
     >
       <div className="p-6 border-b border-white/30">
-        <h2 className="text-lg font-bold text-[#1d1d1f]">התראות וחריגות</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-bold text-[#1d1d1f]">התראות וחריגות</h2>
+          <AnomalyHelp />
+        </div>
         <p className="text-xs text-[#86868b] mt-1">{anomalies.length} חריגות זוהו</p>
       </div>
 

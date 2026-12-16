@@ -1,49 +1,32 @@
 import { useState, useMemo } from 'react';
-import { Search, AlertTriangle, Clock, ShieldCheck, Package } from 'lucide-react';
+import { Search, Package } from 'lucide-react';
 import { motion } from 'framer-motion';
-import type { Vehicle, UrgencyLevel, DateType } from '@/types/fleet';
+import type { Vehicle, UrgencyLevel } from '@/types/fleet';
 import {
   getUniqueSuppliers,
   getUrgencyColor,
   getUrgencyLevel,
   getDaysUntil,
-  formatDateHebrew,
-  getDaysLabel,
-  URGENCY_LABELS,
 } from '@/lib/fleetDates';
+import { isLeaseVehicle, isPrivateVehicle, YEARLY_DOC_MAX_DAYS } from '@/lib/vehicleExpiry';
+import { DateCell, UrgencySummaryCards } from './FleetManagementParts';
 import { VehicleImage } from '@/components/ui/VehicleImage';
 import { isInventoryVehicle, INVENTORY_DRIVER_NAME } from '@/lib/analytics';
 
-type TabType = DateType | 'inventory';
+type TabType = 'lease' | 'license' | 'insurance' | 'inventory';
+type DateTab = Exclude<TabType, 'inventory'>;
+
+// ליסינג = ENDDATE (סיום החוזה), ורק רכבי ליסינג. ביטוח = RENTENDDATE, ורק רכבים בבעלות פרטית (16/12/2026)
+const TAB_FIELD: Record<DateTab, 'endDate' | 'licenseEndDate' | 'insuranceEndDate'> = {
+  lease: 'endDate', license: 'licenseEndDate', insurance: 'insuranceEndDate',
+};
+const TAB_TITLE: Record<TabType, string> = {
+  lease: 'סיום ליסינג', license: 'סיום רישוי', insurance: 'ביטוח רכב פרטי', inventory: 'מלאי',
+};
 
 interface FleetManagementPageProps {
   vehicles: Vehicle[];
   onSelectVehicle: (vehicle: Vehicle) => void;
-}
-
-function DateCell({ dateStr }: { dateStr: string }) {
-  if (!dateStr) return <span className="text-[#c7c7cc]">—</span>;
-
-  const days = getDaysUntil(dateStr);
-  const level = getUrgencyLevel(dateStr);
-  const color = getUrgencyColor(level);
-
-  return (
-    <div className="flex items-center gap-2">
-      <span className={`inline-block w-2 h-2 rounded-full flex-shrink-0 ${color.dot}`} />
-      <div className="flex flex-col gap-0.5">
-        <span className="text-[#1d1d1f] text-sm">{formatDateHebrew(dateStr)}</span>
-        <span className={`text-xs font-bold ${color.text}`}>
-          {level === 'expired' && (
-            <span className={`inline-block px-1.5 py-0.5 rounded-md text-[10px] ml-1 ${color.badge}`}>
-              {URGENCY_LABELS.expired}
-            </span>
-          )}
-          {getDaysLabel(days)}
-        </span>
-      </div>
-    </div>
-  );
 }
 
 export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManagementPageProps) {
@@ -53,8 +36,8 @@ export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManageme
   const [filterSupplier, setFilterSupplier] = useState('all');
 
   const isInventoryTab = activeTab === 'inventory';
-  const dateField = activeTab === 'lease' ? 'leaseEndDate' : 'licenseEndDate' as const;
-  const tableTitle = activeTab === 'lease' ? 'סיום ליסינג' : activeTab === 'license' ? 'סיום רישוי' : 'מלאי';
+  const dateField = TAB_FIELD[isInventoryTab ? 'license' : activeTab];
+  const tableTitle = TAB_TITLE[activeTab];
 
   // Separate inventory from regular vehicles
   // מעקב ליסינג ורישוי נשאר על כל רכב שיש לו נהג, גם נהג בלי טלפון. לשונית המלאי
@@ -66,10 +49,13 @@ export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManageme
 
   const vehicleRows = useMemo(() => {
     if (isInventoryTab) return inventoryVehicles;
-    return [...regularVehicles]
+    const base = activeTab === 'lease' ? regularVehicles.filter(isLeaseVehicle)
+      : activeTab === 'insurance' ? vehicles.filter(isPrivateVehicle)
+      : regularVehicles;
+    return [...base]
       .filter(v => v[dateField])
       .sort((a, b) => getDaysUntil(a[dateField]) - getDaysUntil(b[dateField]));
-  }, [regularVehicles, inventoryVehicles, isInventoryTab, dateField]);
+  }, [vehicles, regularVehicles, inventoryVehicles, isInventoryTab, activeTab, dateField]);
 
   const filtered = useMemo(() => {
     let result = vehicleRows;
@@ -95,46 +81,13 @@ export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManageme
   const counts = useMemo(() => {
     const c = { expired: 0, critical: 0, warning: 0, soon: 0, ok: 0 };
     for (const v of vehicleRows) {
+      // תאריך דמה ברישיון או בביטוח (מעל שנתיים) הוא לא "תקין", והוא לא נספר באף כרטיס
+      if (activeTab !== 'lease' && getDaysUntil(v[dateField]) > YEARLY_DOC_MAX_DAYS) continue;
       const level = getUrgencyLevel(v[dateField]);
       c[level]++;
     }
     return c;
-  }, [vehicleRows, dateField]);
-
-  const summaryCards = [
-    {
-      key: 'expired',
-      label: 'פג תוקף',
-      value: counts.expired,
-      icon: AlertTriangle,
-      iconBg: 'bg-[#ff3b30]/10',
-      iconColor: 'text-[#ff3b30]',
-    },
-    {
-      key: 'critical',
-      label: 'עד 30 יום',
-      value: counts.critical,
-      icon: AlertTriangle,
-      iconBg: 'bg-[#ff3b30]/10',
-      iconColor: 'text-[#ff3b30]',
-    },
-    {
-      key: 'warning-soon',
-      label: '30–90 יום',
-      value: counts.warning + counts.soon,
-      icon: Clock,
-      iconBg: 'bg-[#ffcc00]/10',
-      iconColor: 'text-[#b38600]',
-    },
-    {
-      key: 'ok',
-      label: 'תקין (90+ יום)',
-      value: counts.ok,
-      icon: ShieldCheck,
-      iconBg: 'bg-[#34c759]/10',
-      iconColor: 'text-[#248a3d]',
-    },
-  ];
+  }, [vehicleRows, dateField, activeTab]);
 
   const urgencyOptions: { value: UrgencyLevel | 'all'; label: string }[] = [
     { value: 'expired', label: 'פג תוקף' },
@@ -147,29 +100,7 @@ export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManageme
   return (
     <div className="space-y-6">
       {/* Summary Cards — hide for inventory */}
-      {!isInventoryTab && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-6">
-          {summaryCards.map((card, i) => {
-            const Icon = card.icon;
-            return (
-              <motion.div
-                key={card.key}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.08, duration: 0.4 }}
-              >
-                <div className="glass-card p-4 lg:p-6 hover:translate-y-[-8px] transition-all duration-300 cursor-default">
-                  <div className={`w-10 h-10 rounded-2xl ${card.iconBg} flex items-center justify-center mb-4`}>
-                    <Icon className={`w-5 h-5 ${card.iconColor}`} />
-                  </div>
-                  <span className="text-3xl font-extrabold text-[#1d1d1f]">{card.value}</span>
-                  <p className="text-sm text-[#86868b] mt-1">{card.label}</p>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
-      )}
+      {!isInventoryTab && <UrgencySummaryCards counts={counts} />}
 
       {/* Filters */}
       <motion.div
@@ -200,6 +131,16 @@ export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManageme
               }`}
             >
               סיום רישוי
+            </button>
+            <button
+              onClick={() => { setActiveTab('insurance'); setFilterUrgency('all'); }}
+              className={`px-5 py-2 rounded-xl text-sm font-bold transition-all ${
+                activeTab === 'insurance'
+                  ? 'bg-white text-[#34c759] shadow-sm'
+                  : 'text-[#86868b] hover:text-[#424245]'
+              }`}
+            >
+              ביטוח פרטי
             </button>
             <button
               onClick={() => { setActiveTab('inventory'); setFilterUrgency('all'); setFilterSupplier('all'); }}
@@ -366,7 +307,7 @@ export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManageme
                         <td className="px-4 py-3 text-[#86868b] font-mono text-xs">{vehicle.plateNumber}</td>
                         <td className="px-4 py-3 text-[#424245] text-xs">{vehicle.supplier || '—'}</td>
                         <td className="px-4 py-3">
-                          <DateCell dateStr={vehicle[dateField]} />
+                          <DateCell dateStr={vehicle[dateField]} yearly={activeTab !== 'lease'} />
                         </td>
                       </>
                     )}

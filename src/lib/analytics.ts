@@ -1,4 +1,5 @@
 import type { Vehicle, MonthlyUsage, DriverAnomaly, FleetStats } from '@/types/fleet';
+import { getOwnershipLabel } from './vehicleExpiry';
 
 export function getMonthData(vehicle: Vehicle, year: string, monthNum: number): MonthlyUsage | undefined {
   if (!Array.isArray(vehicle.monthlyUsage)) return undefined;
@@ -223,21 +224,9 @@ export function detectAnomalies(vehicles: Vehicle[], year: string, monthNum: num
 }
 
 export function getOwnershipBreakdown(vehicles: Vehicle[]): { name: string; value: number }[] {
-  const normalized: Record<string, string> = {
-    'ליסינג': 'ליסינג',
-    'ליסנג': 'ליסינג',
-    'ליסניג': 'ליסינג',
-    'ליסינכ': 'ליסינג',
-    'חברה': 'חברה',
-    'פרטית': 'פרטית',
-    'פרטי': 'פרטית',
-    'השכרה': 'השכרה',
-    'השכרה\\ החכר': 'השכרה',
-  };
-
   const counts: Record<string, number> = {};
   for (const v of vehicles) {
-    const type = normalized[v.ownershipType] || v.ownershipType;
+    const type = getOwnershipLabel(v.ownershipType);
     counts[type] = (counts[type] || 0) + 1;
   }
 

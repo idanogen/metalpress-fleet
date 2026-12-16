@@ -108,7 +108,9 @@ function mapVehicle(v: DbVehicle): Vehicle {
     rentValue: v.rent_value ?? 0,
     startDate: v.start_date ?? '',
     endDate: v.end_date ?? '',
-    leaseEndDate: v.lease_end_date ?? v.end_date ?? '',
+    // RENTENDDATE (בעמודה lease_end_date) הוא "ת. סיום ביטוח" בפריוריטי, לא סיום ליסינג. נבדק 16/12/2026
+    leaseEndDate: v.end_date ?? '',
+    insuranceEndDate: v.lease_end_date ?? '',
     licenseEndDate: v.license_end_date ?? '',
     lastReportYear: v.last_report_year ? String(v.last_report_year) : '',
     lastReportMonth: v.last_report_month ? String(v.last_report_month) : '',

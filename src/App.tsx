@@ -6,6 +6,7 @@ import { SyncHealthBanner } from '@/components/layout/SyncHealthBanner';
 import { KpiCards } from '@/components/dashboard/KpiCards';
 import { ReportStatus } from '@/components/dashboard/ReportStatus';
 import { AnomalyAlerts } from '@/components/dashboard/AnomalyAlerts';
+import { ExpiryAlertsCard } from '@/components/dashboard/ExpiryAlertsCard';
 import { FleetCharts } from '@/components/dashboard/FleetCharts';
 import { FleetTable } from '@/components/dashboard/FleetTable';
 import { DriverDetail } from '@/components/dashboard/DriverDetail';
@@ -105,6 +106,9 @@ export default function App() {
                   onSelectVehicle={setSelectedVehicle}
                 />
               </div>
+
+              {/* Lease ending + private-car license/insurance (Maayan, 16/12/2026) */}
+              <ExpiryAlertsCard vehicles={fleet.allVehicles} onSelectVehicle={setSelectedVehicle} />
 
               {/* Charts */}
               <FleetCharts

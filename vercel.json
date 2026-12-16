@@ -15,6 +15,10 @@
     {
       "path": "/api/make-usage-report",
       "schedule": "59 20,21 28-31 * *"
+    },
+    {
+      "path": "/api/expiry-alerts",
+      "schedule": "0 5 * * *"
     }
   ],
   "functions": {

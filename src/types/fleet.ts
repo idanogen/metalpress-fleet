@@ -59,8 +59,12 @@ export interface Vehicle {
   lastReportMonth: string;
   company: string;
   startDate: string;
+  /** ENDDATE בפריוריטי: סיום החוזה (ברכב ליסינג, סיום הליסינג) */
   endDate: string;
+  /** זהה ל-endDate. נשאר כי מסכים קיימים קוראים אותו */
   leaseEndDate: string;
+  /** RENTENDDATE בפריוריטי, "ת. סיום ביטוח". בבסיס הנתונים: עמודה lease_end_date */
+  insuranceEndDate: string;
   licenseEndDate: string;
   rentValue: number;
   monthlyUsage: MonthlyUsage[];
