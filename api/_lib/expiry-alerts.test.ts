@@ -70,7 +70,8 @@ test('ריצה שנייה לא שולחת שוב את מה שכבר נתפס, ו
 test('המייל: נושא, טבלה עם מספר הרכב, ובלי מקף ארוך', async () => {
   const { fresh } = await collectExpiryAlerts(fakeSb(new Set()), TODAY, true);
   const { subject, html } = buildExpiryMail(fresh, 2);
-  assert.match(subject, /2 רכבים פרטיים/);
+  // רכב אחד עם רישיון וביטוח: רכב אחד, לא שניים
+  assert.match(subject, /1 רכבים פרטיים/);
   assert.match(html, /31009603/);
   assert.match(html, /26\/12\/2026/);
   assert.match(html, /ל-2 תאריכים/);

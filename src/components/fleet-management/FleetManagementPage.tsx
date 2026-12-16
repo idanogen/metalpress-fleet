@@ -8,7 +8,7 @@ import {
   getUrgencyLevel,
   getDaysUntil,
 } from '@/lib/fleetDates';
-import { isLeaseVehicle, isPrivateVehicle, YEARLY_DOC_MAX_DAYS } from '@/lib/vehicleExpiry';
+import { isLeaseVehicle, YEARLY_DOC_MAX_DAYS } from '@/lib/vehicleExpiry';
 import { DateCell, UrgencySummaryCards } from './FleetManagementParts';
 import { VehicleImage } from '@/components/ui/VehicleImage';
 import { isInventoryVehicle, INVENTORY_DRIVER_NAME } from '@/lib/analytics';
@@ -16,12 +16,13 @@ import { isInventoryVehicle, INVENTORY_DRIVER_NAME } from '@/lib/analytics';
 type TabType = 'lease' | 'license' | 'insurance' | 'inventory';
 type DateTab = Exclude<TabType, 'inventory'>;
 
-// ליסינג = ENDDATE (סיום החוזה), ורק רכבי ליסינג. ביטוח = RENTENDDATE, ורק רכבים בבעלות פרטית (16/12/2026)
+// ליסינג = ENDDATE (סיום החוזה), ורק רכבי ליסינג. ביטוח = RENTENDDATE, לכל הצי (16/12/2026).
+// הכרטיס בדשבורד והמייל מתריעים על ביטוח רק לרכב פרטי, אבל כאן רואים את כולם.
 const TAB_FIELD: Record<DateTab, 'endDate' | 'licenseEndDate' | 'insuranceEndDate'> = {
   lease: 'endDate', license: 'licenseEndDate', insurance: 'insuranceEndDate',
 };
 const TAB_TITLE: Record<TabType, string> = {
-  lease: 'סיום ליסינג', license: 'סיום רישוי', insurance: 'ביטוח רכב פרטי', inventory: 'מלאי',
+  lease: 'סיום ליסינג', license: 'סיום רישוי', insurance: 'סיום ביטוח', inventory: 'מלאי',
 };
 
 interface FleetManagementPageProps {
@@ -49,19 +50,19 @@ export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManageme
 
   const vehicleRows = useMemo(() => {
     if (isInventoryTab) return inventoryVehicles;
-    const base = activeTab === 'lease' ? regularVehicles.filter(isLeaseVehicle)
-      : activeTab === 'insurance' ? vehicles.filter(isPrivateVehicle)
-      : regularVehicles;
+    const base = activeTab === 'lease' ? regularVehicles.filter(isLeaseVehicle) : regularVehicles;
     return [...base]
       .filter(v => v[dateField])
       .sort((a, b) => getDaysUntil(a[dateField]) - getDaysUntil(b[dateField]));
-  }, [vehicles, regularVehicles, inventoryVehicles, isInventoryTab, activeTab, dateField]);
+  }, [regularVehicles, inventoryVehicles, isInventoryTab, activeTab, dateField]);
 
   const filtered = useMemo(() => {
     let result = vehicleRows;
 
     if (!isInventoryTab && filterUrgency !== 'all') {
-      result = result.filter(v => getUrgencyLevel(v[dateField]) === filterUrgency);
+      // כמו בכרטיסי הספירה: תאריך דמה ברישיון או בביטוח לא שייך לאף דרגה
+      const placeholder = (v: Vehicle) => activeTab !== 'lease' && getDaysUntil(v[dateField]) > YEARLY_DOC_MAX_DAYS;
+      result = result.filter(v => !placeholder(v) && getUrgencyLevel(v[dateField]) === filterUrgency);
     }
     if (!isInventoryTab && filterSupplier !== 'all') {
       result = result.filter(v => v.supplier === filterSupplier);
@@ -76,7 +77,7 @@ export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManageme
     }
 
     return result;
-  }, [vehicleRows, isInventoryTab, dateField, filterUrgency, filterSupplier, search]);
+  }, [vehicleRows, isInventoryTab, activeTab, dateField, filterUrgency, filterSupplier, search]);
 
   const counts = useMemo(() => {
     const c = { expired: 0, critical: 0, warning: 0, soon: 0, ok: 0 };
@@ -140,7 +141,7 @@ export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManageme
                   : 'text-[#86868b] hover:text-[#424245]'
               }`}
             >
-              ביטוח פרטי
+              סיום ביטוח
             </button>
             <button
               onClick={() => { setActiveTab('inventory'); setFilterUrgency('all'); setFilterSupplier('all'); }}

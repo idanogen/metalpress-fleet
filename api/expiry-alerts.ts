@@ -32,14 +32,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const mail = buildExpiryMail(fresh, result.invalid);
     if (dry) return res.status(200).json({ ok: true, dryRun: true, to: ALERT_TO, subject: mail.subject, ...result });
 
-    const r = await fetch(MAIL_WEBHOOK_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: ALERT_TO, subject: mail.subject, html: mail.html }),
-    });
-    if (!r.ok) {
-      await sb.from('expiry_alert_log').delete().in('id', claimedIds);
-      return res.status(500).json({ error: `mail webhook HTTP ${r.status}`, ...result });
+    // כל כשל בשליחה (גם שגיאת רשת שנזרקת) משחרר את השורות שנתפסו, אחרת ההתראה הזו לא תצא לעולם
+    let mailError: string | null = null;
+    try {
+      const r = await fetch(MAIL_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: ALERT_TO, subject: mail.subject, html: mail.html }),
+      });
+      if (!r.ok) mailError = `mail webhook HTTP ${r.status}`;
+    } catch (e) {
+      mailError = `mail webhook: ${e instanceof Error ? e.message : String(e)}`;
+    }
+    if (mailError) {
+      const { error: relErr } = await sb.from('expiry_alert_log').delete().in('id', claimedIds);
+      const release = relErr ? `; release failed: ${relErr.message}` : '';
+      return res.status(500).json({ error: mailError + release, ...result });
     }
     await sb.from('expiry_alert_log').update({ mail_ok: true }).in('id', claimedIds);
     return res.status(200).json({ ok: true, sent: true, to: ALERT_TO, subject: mail.subject, ...result });

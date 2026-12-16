@@ -263,6 +263,15 @@ docs/
 - **`priority_failed` פתוח משאיר את `sync_health_report` אדום לנצח**, ואז האדום הופך לרעש. פריט
   שהועבר להשלמה ידנית נסגר (`dismissed` עם הערה) באותו יום.
 
+### `lease_end_date` הוא תאריך הביטוח, לא סיום הליסינג (16/12/2026)
+ב-`$metadata` של `METL_EMPLOYEECARS` השדה `RENTENDDATE` מתואר כ"ת. סיום ביטוח", וסיום החוזה הוא `ENDDATE` ("ת. סיום").
+הסנכרון שומר את `RENTENDDATE` בעמודה `fleet.vehicles.lease_end_date`, והדשבורד הציג אותו מההתחלה כ"סיום ליסינג".
+זה לא בלט כי ב-53 מ-62 רכבי ליסינג שני התאריכים זהים.
+- **באפליקציה:** `leaseEndDate`/`endDate` = `end_date`, ו-`insuranceEndDate` = `lease_end_date` (המיפוי ב-`src/api/fleet.ts`).
+- **שם העמודה נשאר מטעה** עד פריסה שמשנה גם את `sync_vehicle_from_priority`. יש עליה `comment on column`.
+- **הכלל:** שם שדה באנגלית בפריוריטי לא מעיד על משמעותו. קוראים את התיאור העברי ב-`$metadata` לפני שממפים.
+- **בעלות ותפוגה מוגדרות פעם אחת** ב-`src/lib/vehicleExpiry.ts`, וגם מייל ההתראות בשרת (`api/_lib/expiry-alerts.ts`) מייבא משם.
+
 ### שם שדה מקוצר בפריוריטי = עמודה שהיא 0 לנצח
 פריוריטי **מקצר שמות שדות ארוכים**. `EDPE_MAINTENANCEPRICE` לא קיים, השם בפועל הוא
 `EDPE_MAINTENANCEPR`, ו-`->>` על שדה לא קיים מחזיר NULL בשקט. התוצאה: `maintenance_cost`

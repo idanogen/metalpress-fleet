@@ -162,7 +162,7 @@ export function DriverRow({ vehicle, isOpen, onToggle }: { vehicle: Vehicle; isO
                   <FileText className="w-3.5 h-3.5 text-[#86868b]" />
                   <span className="text-xs font-bold text-[#86868b] uppercase tracking-wider">פרטי חוזה ורישוי</span>
                 </div>
-                <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+                <div className="grid gap-3 grid-cols-2 md:grid-cols-3">
                   <InfoMini icon={FileText} label="סוג בעלות" value={vehicle.ownershipType || '—'} />
                   <InfoMini icon={Building2} label="חברה" value={vehicle.company || '—'} />
                   <InfoMini

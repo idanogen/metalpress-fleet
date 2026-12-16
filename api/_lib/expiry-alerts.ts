@@ -58,8 +58,10 @@ const HE_DATE = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 
 const whenText = (days: number) => (days < 0 ? `פג לפני ${-days} ימים` : days === 0 ? 'היום' : `בעוד ${days} ימים`);
 
 export function buildExpiryMail(fresh: ExpiryAlert<AlertVehicle>[], invalidCount: number): { subject: string; html: string } {
+  // רכב עם רישיון וביטוח באותה התראה הוא רכב אחד ושתי שורות
+  const cars = new Set(fresh.map((a) => a.vehicle.id)).size;
   const expired = fresh.filter((a) => a.days < 0).length;
-  const subject = `🚗 ${fresh.length} רכבים פרטיים: רישיון או ביטוח פג תוקף בקרוב`;
+  const subject = `🚗 ${cars} רכבים פרטיים: רישיון או ביטוח פג תוקף בקרוב`;
   const rows = fresh.map((a) => [
     esc(a.vehicle.driverName || 'ללא נהג'),
     `<span dir="ltr">${esc(a.vehicle.plateNumber)}</span>`,
@@ -71,15 +73,16 @@ export function buildExpiryMail(fresh: ExpiryAlert<AlertVehicle>[], invalidCount
     ? ` בנוסף, ל-${invalidCount} תאריכים של רכבים פרטיים אין תאריך תקין בפריוריטי, והם מופיעים בדשבורד עד שיתוקנו.`
     : '';
   const html = render({
-    title: `רישיון וביטוח: ${fresh.length} רכבים פרטיים`,
-    preheader: `${fresh.length} רכבים פרטיים שהרישיון או הביטוח שלהם פג בתוך ${PRIVATE_ALERT_DAYS} יום`,
+    title: `רישיון וביטוח: ${cars} רכבים פרטיים`,
+    preheader: `${cars} רכבים פרטיים שהרישיון או הביטוח שלהם פג בתוך ${PRIVATE_ALERT_DAYS} יום`,
     intro: '',
     body:
       p(`אלה רכבים בבעלות פרטית שהרישיון או הביטוח שלהם פג בתוך ${PRIVATE_ALERT_DAYS} יום, או שכבר פג. `
         + 'כל רכב מופיע במייל פעם אחת לכל תאריך, וכשהתאריך יתחדש בפריוריטי ההתראה הבאה תצא בזמן.') +
       table(['נהג', 'מספר רכב', 'מה', 'תאריך', 'מתי'], rows, ['right', 'left', 'right', 'left', 'right']),
     tiles: [
-      [String(fresh.length), 'בהתראה הזו'],
+      [String(cars), 'רכבים'],
+      [String(fresh.length), 'מסמכים'],
       [String(expired), 'כבר פגו', FLAME],
     ],
     cta: ['לפתוח את הדשבורד', DASHBOARD_URL],
