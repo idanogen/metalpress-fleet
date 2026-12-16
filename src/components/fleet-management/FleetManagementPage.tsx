@@ -21,6 +21,14 @@ type DateTab = Exclude<TabType, 'inventory'>;
 const TAB_FIELD: Record<DateTab, 'endDate' | 'licenseEndDate' | 'insuranceEndDate'> = {
   lease: 'endDate', license: 'licenseEndDate', insurance: 'insuranceEndDate',
 };
+/**
+ * האם התאריך בלשונית הזו מתחדש כל שנה, כך שתאריך רחוק הוא תאריך דמה. רישיון: תמיד.
+ * ביטוח: לא ברכב ליסינג, שם חברת הליסינג מבטחת עד סוף החוזה והתאריך רחוק באמת (נמצא בבדיקה חיה, 16/12/2026).
+ */
+function isYearly(tab: TabType, v: Vehicle): boolean {
+  return tab === 'license' || (tab === 'insurance' && !isLeaseVehicle(v));
+}
+
 const TAB_TITLE: Record<TabType, string> = {
   lease: 'סיום ליסינג', license: 'סיום רישוי', insurance: 'סיום ביטוח', inventory: 'מלאי',
 };
@@ -61,7 +69,7 @@ export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManageme
 
     if (!isInventoryTab && filterUrgency !== 'all') {
       // כמו בכרטיסי הספירה: תאריך דמה ברישיון או בביטוח לא שייך לאף דרגה
-      const placeholder = (v: Vehicle) => activeTab !== 'lease' && getDaysUntil(v[dateField]) > YEARLY_DOC_MAX_DAYS;
+      const placeholder = (v: Vehicle) => isYearly(activeTab, v) && getDaysUntil(v[dateField]) > YEARLY_DOC_MAX_DAYS;
       result = result.filter(v => !placeholder(v) && getUrgencyLevel(v[dateField]) === filterUrgency);
     }
     if (!isInventoryTab && filterSupplier !== 'all') {
@@ -83,7 +91,7 @@ export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManageme
     const c = { expired: 0, critical: 0, warning: 0, soon: 0, ok: 0 };
     for (const v of vehicleRows) {
       // תאריך דמה ברישיון או בביטוח (מעל שנתיים) הוא לא "תקין", והוא לא נספר באף כרטיס
-      if (activeTab !== 'lease' && getDaysUntil(v[dateField]) > YEARLY_DOC_MAX_DAYS) continue;
+      if (isYearly(activeTab, v) && getDaysUntil(v[dateField]) > YEARLY_DOC_MAX_DAYS) continue;
       const level = getUrgencyLevel(v[dateField]);
       c[level]++;
     }
@@ -308,7 +316,7 @@ export function FleetManagementPage({ vehicles, onSelectVehicle }: FleetManageme
                         <td className="px-4 py-3 text-[#86868b] font-mono text-xs">{vehicle.plateNumber}</td>
                         <td className="px-4 py-3 text-[#424245] text-xs">{vehicle.supplier || '—'}</td>
                         <td className="px-4 py-3">
-                          <DateCell dateStr={vehicle[dateField]} yearly={activeTab !== 'lease'} />
+                          <DateCell dateStr={vehicle[dateField]} yearly={isYearly(activeTab, vehicle)} />
                         </td>
                       </>
                     )}
